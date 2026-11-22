@@ -3546,7 +3546,8 @@ async function saveAsImage(){
     maxWidth:area.style.maxWidth,
     paddingBottom:area.style.paddingBottom,
     paddingTop:area.style.paddingTop,
-    overflow:area.style.overflow
+    overflow:area.style.overflow,
+    backgroundColor:area.style.backgroundColor
   };
 
   bar.style.display='none';
@@ -3556,6 +3557,13 @@ async function saveAsImage(){
   area.style.paddingBottom='120px';
   area.style.overflow='visible';
 
+  /* Read the active palette at capture time so screenshots follow the selected theme. */
+  const activeTheme=getComputedStyle(document.documentElement);
+  const themeBackground=activeTheme.getPropertyValue('--black').trim()
+    || getComputedStyle(document.body).backgroundColor
+    || '#110E0D';
+  area.style.backgroundColor=themeBackground;
+
   await document.fonts?.ready;
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
 
@@ -3563,7 +3571,7 @@ async function saveAsImage(){
     const width=Math.max(area.scrollWidth,document.documentElement.clientWidth);
     const height=area.scrollHeight+24;
     const canvas=await html2canvas(area,{
-      backgroundColor:'#110E0D',
+      backgroundColor:themeBackground,
       scale:3,
       useCORS:true,
       allowTaint:false,
@@ -3602,6 +3610,7 @@ async function saveAsImage(){
     area.style.paddingTop=old.paddingTop;
     area.style.paddingBottom=old.paddingBottom;
     area.style.overflow=old.overflow;
+    area.style.backgroundColor=old.backgroundColor;
     bar.style.display='flex';
   }
 }
