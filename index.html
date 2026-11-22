@@ -1235,25 +1235,6 @@ body>#adminOrderDetail.admin-order-detail.open .admin-order-item-meta>strong{
  #adminOrderOnlineSection .admin-online-kpi b,#adminOrderOnlineSection .admin-orders-stat b,#adminOrderOnlineSection .admin-customer-kpi b{font-size:19px}
 }
 </style>
-
-
-<style id="targeted-admin-bills-mobile-spacing">
-/* Mobile spacing correction: Admin Order Online + Bills only */
-@media (max-width: 700px) {
-  #adminOrderOnlineSection.active,
-  #billsSection.active {
-    margin-top: -48px !important;
-    padding-top: 0 !important;
-    transform: none !important;
-  }
-  #adminOrderOnlineSection.active .admin-online-head,
-  #billsSection.active .bills-head {
-    margin-top: 0 !important;
-  }
-}
-</style>
-
-
 <style id="br-theme-adaptive-menu-icons">
 /* Theme-aware management/apps popovers and line icons */
 body[data-br-theme] #managementMenu,
@@ -1618,23 +1599,34 @@ body[data-br-theme] #managementMenu .logout-item:hover svg {
 </style>
 
 
-<style id="br-admin-bills-dashboard-spacing">
-/* Match Dashboard top spacing on mobile; Admin and Bills only. */
-@media(max-width:700px){
-  #adminOrderOnlineSection.active{
-    margin-top:-48px!important;
-    padding-top:0!important;
-    transform:none!important;
+<style id="balenrista-admin-bills-top-spacing-final">
+/* Admin + Bills: remove the empty bottom padding left by the Dashboard app shell.
+   Keep the sections aligned to the same mobile content gutters as Dashboard. */
+@media (max-width: 800px) {
+  #capture-area:has(+ #adminOrderOnlineSection.active),
+  #capture-area:has(+ #billsSection.active) {
+    padding-bottom: 0 !important;
   }
-  #billsSection.active{
-    margin-top:-48px!important;
-    padding-top:0!important;
-    transform:none!important;
+
+  #adminOrderOnlineSection.active,
+  #billsSection.active {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 1180px !important;
+    margin: 0 auto !important;
+    padding-left: 15px !important;
+    padding-right: 15px !important;
+    padding-top: 0 !important;
+    transform: none !important;
   }
+
   #adminOrderOnlineSection.active .admin-online-head,
-  #billsSection.active .bills-head{margin-top:0!important;}
+  #billsSection.active .bills-head {
+    margin-top: 0 !important;
+  }
 }
 </style>
+
 </head>
 <body>
 <div id="authOverlay" class="auth-overlay hidden">
@@ -5686,4 +5678,21 @@ body[data-br-theme] input:not([type=checkbox]):not([type=radio]),body[data-br-th
 
 </body>
 </html>
+<style id="bills-item-note-final-fix">
+/* Final fix: prevent amount/note inputs from touching or overflowing each other on mobile */
+.bill-edit-subgrid{gap:8px!important;min-width:0!important}
+.bill-edit-subgrid>div{min-width:0!important;width:100%!important}
+.bill-edit-subgrid .field{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+@media(max-width:800px){
+  .bill-edit-subgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important;width:100%!important}
+  .bill-edit-subgrid>div{min-width:0!important;width:100%!important}
+  .bill-edit-subgrid .field{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+}
 
+.bill-master-duplicate-warning{margin-top:7px;padding:9px 11px;border:1px solid rgba(158,53,31,.55);border-radius:10px;background:rgba(158,53,31,.10);color:#e58a72;font-size:13px;font-weight:600}.bill-master-duplicate{border-color:#c95a43!important;box-shadow:0 0 0 1px rgba(201,90,67,.22)}#billMasterSaveBtn:disabled{opacity:.45;cursor:not-allowed}
+
+/* AI & LINE admin review additions */
+#adminOnlinePanel input[type=time]{min-width:105px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+#adminOnlinePanel input[type=checkbox]{cursor:pointer}
+@media(max-width:560px){#adminOnlinePanel input[type=time]{min-width:0;width:100%}#adminOnlinePanel .admin-online-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
