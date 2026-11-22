@@ -5685,4 +5685,87 @@ body[data-br-theme] input:not([type=checkbox]):not([type=radio]),body[data-br-th
 #adminOnlinePanel input[type=time]{min-width:105px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
 #adminOnlinePanel input[type=checkbox]{cursor:pointer}
 @media(max-width:560px){#adminOnlinePanel input[type=time]{min-width:0;width:100%}#adminOnlinePanel .admin-online-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* =========================================================
+   Balenrista UI alignment — Admin + Bills only
+   Match the Dashboard app width, section rhythm and control scale.
+   CSS-only: no markup, scripts, data flow, or business logic changes.
+   ========================================================= */
+#adminOrderOnlineSection.active,
+#billsSection.active{
+  width:100%;max-width:100%;min-width:0;
+  margin-top:5px!important;
+  padding-top:0!important;
+  transform:none!important;
+}
+#adminOrderOnlineSection .admin-online-head,
+#billsSection .bills-head{
+  margin-top:0!important;
+  margin-bottom:16px!important;
+}
+#adminOrderOnlineSection .admin-online-head{padding:0 2px!important;}
+#adminOrderOnlineSection .admin-online-title,
+#billsSection .bills-title{
+  font-size:clamp(21px,2.1vw,25px)!important;
+  line-height:1.18!important;
+  letter-spacing:-.45px!important;
+}
+#adminOrderOnlineSection .admin-online-desc,
+#billsSection .bills-desc{
+  font-size:11px!important;line-height:1.55!important;margin-top:4px!important;
+}
+#adminOrderOnlineSection .admin-online-groups,
+#adminOrderOnlineSection .admin-online-tabs,
+#billsSection .bills-tabs{
+  margin-top:0!important;
+  margin-bottom:12px!important;
+}
+#adminOrderOnlineSection .admin-online-panel,
+#billsSection .bills-panel{
+  min-width:0;max-width:100%;
+}
+#adminOrderOnlineSection .admin-orders-toolbar,
+#adminOrderOnlineSection .admin-menu-toolbar,
+#adminOrderOnlineSection .admin-customer-toolbar{
+  gap:8px!important;margin:12px 0!important;
+}
+#adminOrderOnlineSection .field,
+#adminOrderOnlineSection input:not([type=checkbox]):not([type=radio]),
+#adminOrderOnlineSection select,
+#billsSection .field,
+#billsSection input:not([type=checkbox]):not([type=radio]),
+#billsSection select{
+  min-width:0;max-width:100%;box-sizing:border-box;
+}
+#billsSection .bills-head{align-items:flex-start;gap:12px!important;}
+#billsSection .bills-head-actions{gap:8px!important;}
+#billsSection .bills-summary,
+#billsSection .bills-summary-grid{gap:10px!important;}
+
+@media(max-width:800px){
+  #adminOrderOnlineSection.active,
+  #billsSection.active{margin-top:5px!important;padding-top:0!important;}
+  #adminOrderOnlineSection .admin-online-head,
+  #billsSection .bills-head{margin-bottom:13px!important;}
+  #adminOrderOnlineSection .admin-online-title,
+  #billsSection .bills-title{font-size:21px!important;line-height:1.2!important;}
+  #adminOrderOnlineSection .admin-online-desc,
+  #billsSection .bills-desc{font-size:10px!important;line-height:1.5!important;}
+  #adminOrderOnlineSection .admin-online-groups{gap:7px!important;margin-bottom:10px!important;}
+  #adminOrderOnlineSection .admin-online-tabs,
+  #billsSection .bills-tabs{margin-bottom:10px!important;}
+  #adminOrderOnlineSection .admin-online-panel{padding:14px 12px!important;border-radius:18px!important;}
+  #adminOrderOnlineSection .admin-orders-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important;}
+  #adminOrderOnlineSection .admin-orders-toolbar>*{min-width:0!important;width:100%!important;}
+  #billsSection .bills-head{display:flex;flex-direction:column;align-items:stretch!important;gap:9px!important;}
+  #billsSection .bills-head-actions{justify-content:flex-start!important;}
+  #billsSection .bills-head-actions .bills-btn{min-height:36px;}
+  #billsSection .bills-summary-card{min-width:0;}
+}
+@media(max-width:420px){
+  #adminOrderOnlineSection .admin-orders-toolbar{grid-template-columns:minmax(0,1fr)!important;}
+  #billsSection .bills-head-actions{display:grid;grid-template-columns:auto minmax(0,1fr);}
+  #billsSection .bills-head-actions .bills-btn{min-width:0;justify-content:center;}
+}
 </style>
