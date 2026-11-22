@@ -1604,7 +1604,7 @@ body[data-br-theme] #managementMenu .logout-item:hover svg {
    Keep the sections aligned to the same mobile content gutters as Dashboard. */
 @media (max-width: 800px) {
   #capture-area:has(+ #adminOrderOnlineSection.active),
-  #capture-area:has(+ #billsSection.active) {
+  #capture-area:has(~ #billsSection.active) {
     padding-bottom: 0 !important;
   }
 
