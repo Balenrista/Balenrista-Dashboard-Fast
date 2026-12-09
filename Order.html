@@ -628,6 +628,33 @@
     #welcomeScreen, #gatewayScreen { transition: opacity .22s ease; }
 
   
+    /* Receipt preview screen — shown between order submission and payment */
+    #balenristaReceiptPreview { display:none; position:fixed; inset:0; z-index:10040; overflow-y:auto; background:#090909; padding: max(16px,env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom)); }
+    .receipt-preview-wrap { width:min(100%,460px); margin:0 auto; }
+    .receipt-preview-title { color:#eee9e1; text-align:center; font-size:17px; font-weight:700; margin:4px 0 5px; }
+    .receipt-preview-hint { color:#aaa39a; text-align:center; font-size:11px; margin:0 0 16px; }
+    .receipt-paper { position:relative; width:100%; background:#f2eee5; color:#242321; padding:24px 22px 22px; box-shadow:0 12px 35px rgba(0,0,0,.45); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .receipt-brand { color:#862122; font-family:'Prompt',sans-serif; font-size:29px; font-weight:900; letter-spacing:-1px; text-align:center; line-height:1.1; }
+    .receipt-subbrand { text-align:center; font-family:'Prompt',sans-serif; font-size:12px; font-weight:800; letter-spacing:1.5px; margin:3px 0 7px; }
+    .receipt-tagline { display:block; width:max-content; max-width:100%; margin:0 auto 13px; padding:4px 10px; color:#fff; background:#862122; font:600 10px 'Prompt',sans-serif; }
+    .receipt-store-meta { text-align:center; font-size:10px; line-height:1.65; overflow-wrap:anywhere; }
+    .receipt-rule { border:0; border-top:1px dashed rgba(36,35,33,.55); margin:13px 0; }
+    .receipt-meta-grid { display:flex; justify-content:space-between; gap:12px; font-size:10px; line-height:1.7; }
+    .receipt-items-head,.receipt-item-row { display:grid; grid-template-columns:minmax(0,1fr) 32px 72px; gap:7px; align-items:start; }
+    .receipt-items-head { font-weight:900; font-size:11px; margin-bottom:7px; }
+    .receipt-item-row { font-size:10px; line-height:1.55; padding:3px 0; }
+    .receipt-item-name { overflow-wrap:anywhere; }
+    .receipt-item-mods { display:block; color:#766f66; font-size:9px; }
+    .receipt-num { text-align:right; white-space:nowrap; }
+    .receipt-totals { font-size:11px; line-height:1.9; }
+    .receipt-total-line { display:flex; justify-content:space-between; gap:10px; }
+    .receipt-grand-total { color:#862122; font-size:17px; font-weight:900; }
+    .receipt-thanks { text-align:center; font-size:10px; line-height:1.7; }
+    .receipt-actions { display:grid; gap:10px; margin:16px 0 0; }
+    .receipt-continue-btn { min-height:52px; border:0; border-radius:14px; background:linear-gradient(145deg,#922d2e,#741c1e); color:#fff; font:700 15px 'Prompt',sans-serif; box-shadow:0 7px 18px rgba(0,0,0,.3); }
+    .receipt-back-btn { min-height:44px; border:1px solid rgba(255,255,255,.2); border-radius:12px; background:#262422; color:#d8d1c8; font:500 13px 'Prompt',sans-serif; }
+    @media(max-width:360px){ .receipt-paper{padding:20px 16px}.receipt-item-row{font-size:9px}.receipt-items-head,.receipt-item-row{grid-template-columns:minmax(0,1fr) 25px 62px} }
+
     /* Balenrista Checkout v2 */
     .checkout-choice{display:flex;gap:10px;margin:12px 0}.checkout-choice button{flex:1;padding:12px;border:1px solid var(--text-muted);border-radius:12px;background:var(--bg-main);color:var(--text-main);font-weight:700}.checkout-choice button.active{border-color:var(--col-active);background:var(--col-active);color:#111}.checkout-hint{font-size:12px;color:var(--text-muted);line-height:1.5;margin:6px 0 12px}.checkout-field[hidden]{display:none!important}
 
@@ -907,6 +934,17 @@
       <div class="checkout-hint">Pickup ไม่มีขั้นต่ำ · Delivery ขั้นต่ำ 4 แก้ว</div>
     </div>
   </div>
+  <section id="balenristaReceiptPreview" aria-label="ตรวจสอบใบเสร็จคำสั่งซื้อ">
+    <div class="receipt-preview-wrap">
+      <h2 class="receipt-preview-title">ตรวจสอบรายการสั่งซื้อ</h2>
+      <p class="receipt-preview-hint">กรุณาตรวจสอบรายการและยอดรวมก่อนดำเนินการชำระเงิน</p>
+      <div id="receiptPaper" class="receipt-paper"></div>
+      <div class="receipt-actions">
+        <button type="button" class="receipt-continue-btn" onclick="continueToPayment()">ดำเนินการชำระเงิน</button>
+      </div>
+    </div>
+  </section>
+
   <div id="successModal" class="success-modal">
       <div class="success-modal-content">
           <div class="success-icon-box"><i class="ph-fill ph-check-circle"></i></div>
@@ -1085,6 +1123,7 @@
     let lineDisplayName = "ลูกค้าออนไลน์";
     
     let selectedMenu = null;
+    let pendingReceiptContext = null;
     let optionsQuantity = 1;
     let currentOptions = { selections: [] };
     let customerCatalog = { menus: [], categories: [], modifiers: { lists: [], options: [], rules: [] } };
@@ -1779,6 +1818,71 @@ else {
     }
 
     let pendingPaymentOrder = null;
+    function receiptEscape(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    }
+    function receiptMoney(value) {
+      return Number(value || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function showReceiptPreview(context) {
+      if (!context?.orderData?.order) return;
+      const order = context.orderData.order;
+      const meta = context.meta || {};
+      const items = Array.isArray(context.items) ? context.items : [];
+      const total = Number(order.total_amount || 0);
+      const orderNo = order.order_number || order.id || '-';
+      const created = order.created_at ? new Date(order.created_at) : new Date();
+      const dateText = Number.isNaN(created.getTime()) ? '-' : created.toLocaleDateString('th-TH', { day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Asia/Bangkok' });
+      const timeText = Number.isNaN(created.getTime()) ? '-' : created.toLocaleTimeString('th-TH', { hour:'2-digit', minute:'2-digit', timeZone:'Asia/Bangkok' });
+      const itemRows = items.map(item => {
+        const qty = Math.max(1, Number(item.qty || 1));
+        const unit = Number(item.price || 0);
+        const lineTotal = unit * qty;
+        const mods = (item.modifiers || []).map(mod => mod.name).filter(Boolean).join(', ');
+        const name = item.loyverseName || item.name || 'เครื่องดื่ม';
+        return `<div class="receipt-item-row"><div class="receipt-item-name">${receiptEscape(name)}${mods ? `<span class="receipt-item-mods">${receiptEscape(mods)}</span>` : ''}</div><span class="receipt-num">${qty}</span><span class="receipt-num">฿${receiptMoney(lineTotal)}</span></div>`;
+      }).join('');
+      const orderType = meta.orderType === 'delivery' ? 'จัดส่ง' : 'รับที่ร้าน';
+      const serviceDetail = meta.orderType === 'delivery'
+        ? `<div style="margin-top:6px">สถานที่จัดส่ง: ${receiptEscape(meta.address || '-')}</div>`
+        : `<div style="margin-top:6px">เวลารับ: ${receiptEscape(meta.pickupAt ? new Date(meta.pickupAt).toLocaleString('th-TH', { dateStyle:'short', timeStyle:'short' }) : '-')}</div>`;
+      document.getElementById('receiptPaper').innerHTML = `
+        <div class="receipt-brand">BALENRISTA</div>
+        <div class="receipt-subbrand">COFFEE STREET</div>
+        <div class="receipt-tagline">COFFEE · MADE WITH CARE</div>
+        <div class="receipt-store-meta">ใบสรุปรายการสั่งซื้อ<br>ขอบคุณที่อุดหนุน Balenrista</div>
+        <hr class="receipt-rule">
+        <div class="receipt-meta-grid"><span>Order: ${receiptEscape(orderNo)}<br>Date: ${receiptEscape(dateText)}</span><span style="text-align:right">Time: ${receiptEscape(timeText)}<br>${receiptEscape(orderType)}</span></div>
+        <div style="font-size:10px;line-height:1.7;margin-top:8px">ลูกค้า: ${receiptEscape(meta.customerName || '-')}<br>โทร: ${receiptEscape(meta.customerPhone || '-')} ${serviceDetail}</div>
+        <hr class="receipt-rule">
+        <div class="receipt-items-head"><span>รายการ</span><span class="receipt-num">จำนวน</span><span class="receipt-num">รวม</span></div>
+        ${itemRows || '<div class="receipt-item-row">ไม่มีรายละเอียดสินค้า</div>'}
+        <hr class="receipt-rule">
+        <div class="receipt-totals">
+          <div class="receipt-total-line"><span>ยอดรวม</span><span>฿${receiptMoney(total)}</span></div>
+          <div class="receipt-total-line receipt-grand-total"><span>ยอดชำระ</span><span>฿${receiptMoney(total)}</span></div>
+        </div>
+        <hr class="receipt-rule">
+        <div class="receipt-thanks">โปรดตรวจสอบรายการและยอดชำระ<br>ใบนี้เป็นสรุปคำสั่งซื้อก่อนชำระเงิน<br><br>BALENRISTA COFFEE STREET</div>`;
+      const screen = document.getElementById('balenristaReceiptPreview');
+      screen.style.display = 'block';
+      document.body.style.overflow = 'hidden';
+      window.scrollTo(0, 0);
+    }
+    function continueToPayment() {
+      if (!pendingReceiptContext?.orderData) return;
+      document.getElementById('balenristaReceiptPreview').style.display = 'none';
+      document.body.style.overflow = '';
+      showPaymentChooser(pendingReceiptContext.orderData);
+    }
+    function closeReceiptPreview() {
+      // Keep the submitted order and receipt context intact; closing does not cancel the order.
+      const screen = document.getElementById('balenristaReceiptPreview');
+      if (screen) screen.style.display = 'none';
+      document.body.style.overflow = '';
+      alert('คำสั่งซื้อถูกบันทึกแล้ว สามารถกลับมาดำเนินการชำระเงินได้จากหน้าร้าน กรุณาอย่าสั่งซ้ำ');
+    }
+
     function showPaymentChooser(orderData) {
       pendingPaymentOrder = orderData;
       let modal = document.getElementById('balenristaPaymentModal');
@@ -1880,6 +1984,18 @@ else {
       if (currentOrderType === 'delivery' && totalCups < 4) { alert('บริการจัดส่งต้องสั่งขั้นต่ำ 4 แก้ว'); return; }
       if (!window.BalenristaCustomerAdapter) { alert('ระบบสั่งซื้อยังเชื่อมต่อไม่สมบูรณ์'); return; }
       if (!window.liff || !liff.isLoggedIn()) { alert('กรุณาเปิดผ่าน LINE และเข้าสู่ระบบก่อนสั่งซื้อ'); return; }
+      const receiptCartSnapshot = cart.map(item => ({
+        ...item,
+        modifiers: Array.isArray(item.modifiers) ? item.modifiers.map(mod => ({ ...mod })) : []
+      }));
+      const receiptProfile = window.balenristaLineProfile || {};
+      const receiptOrderMeta = {
+        orderType: currentOrderType,
+        address,
+        pickupAt: currentOrderType === 'pickup' ? pickupAt : '',
+        customerName: String(receiptProfile.displayName || lineDisplayName || 'ลูกค้า LINE').trim(),
+        customerPhone: document.getElementById('checkoutPhone')?.value || ''
+      };
       checkoutSubmitting = true;
       const btn = document.getElementById('checkoutSubmitBtn');
       btn.disabled = true; btn.innerText = 'กำลังส่งคำสั่งซื้อ...';
@@ -1904,8 +2020,9 @@ else {
           throw new Error('PHONE_FORM_REQUIRED');
         }
         if (!data.order?.id) throw new Error('ไม่พบรหัสออเดอร์ กรุณาติดต่อร้านก่อนชำระเงิน');
+        pendingReceiptContext = { orderData: data, items: receiptCartSnapshot, meta: receiptOrderMeta };
         cart = []; checkoutIdempotencyKey = null; closeDeliveryModal(); closeCartSheet(); updateCartStatus();
-        showPaymentChooser(data);
+        showReceiptPreview(pendingReceiptContext);
       }).catch(err => { if (err.message !== 'PHONE_FORM_REQUIRED') alert('ส่งคำสั่งซื้อไม่สำเร็จ: ' + (err.message || 'กรุณาลองใหม่')); })
       .finally(() => { checkoutSubmitting=false; btn.disabled=false; btn.innerHTML='<i class="ph-bold ph-check"></i> ยืนยันคำสั่งซื้อ'; document.body.style.cursor='default'; });
     }
