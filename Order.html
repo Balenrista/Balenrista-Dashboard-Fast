@@ -631,7 +631,7 @@
 
     /* Receipt brand header/footer only — receipt detail typography remains unchanged */
     .receipt-brand-header { text-align:center; padding:4px 0 13px; }
-    .receipt-brand-logo { display:block; width:min(74%,250px); max-height:76px; object-fit:contain; margin:0 auto 5px; filter:brightness(0) saturate(100%) invert(17%) sepia(34%) saturate(2141%) hue-rotate(318deg) brightness(88%) contrast(94%); }
+    .receipt-brand-logo { display:block; width:min(74%,250px); max-height:76px; object-fit:contain; margin:0 auto 5px; filter:brightness(0) saturate(100%); }
     .receipt-brand-script { font-family:'Splash',cursive; font-size:29px; line-height:1.25; color:#862122; text-align:center; }
     .receipt-section-label { font-family:inherit; font-size:10px; font-weight:700; letter-spacing:.45px; margin:2px 0 7px; color:#242321; }
     .receipt-footer-brand { font-family:'Splash',cursive; font-size:24px; line-height:1.3; color:#862122; margin-top:8px; }
@@ -1857,8 +1857,10 @@ else {
       const customerPhone = String(
         meta.customerPhone ||
         order.customer_phone ||
+        order.customer_phone_snapshot ||
         order.phone ||
         context.orderData.customer_phone ||
+        context.orderData.customer_phone_snapshot ||
         context.orderData.customer?.phone ||
         context.orderData.profile?.phone ||
         ''
@@ -2048,6 +2050,7 @@ else {
               receiptOrderMeta.customerPhone ||
               data.customer_phone ||
               data.order?.customer_phone ||
+              data.order?.customer_phone_snapshot ||
               data.order?.phone ||
               data.customer?.phone ||
               data.profile?.phone ||
