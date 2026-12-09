@@ -628,6 +628,14 @@
     #welcomeScreen, #gatewayScreen { transition: opacity .22s ease; }
 
   
+
+    /* Receipt brand header/footer only — receipt detail typography remains unchanged */
+    .receipt-brand-header { text-align:center; padding:4px 0 13px; }
+    .receipt-brand-logo { display:block; width:min(74%,250px); max-height:76px; object-fit:contain; margin:0 auto 5px; filter:brightness(0) saturate(100%) invert(17%) sepia(34%) saturate(2141%) hue-rotate(318deg) brightness(88%) contrast(94%); }
+    .receipt-brand-script { font-family:'Splash',cursive; font-size:29px; line-height:1.25; color:#862122; text-align:center; }
+    .receipt-section-label { font-family:inherit; font-size:10px; font-weight:700; letter-spacing:.45px; margin:2px 0 7px; color:#242321; }
+    .receipt-footer-brand { font-family:'Splash',cursive; font-size:24px; line-height:1.3; color:#862122; margin-top:8px; }
+
     /* Receipt preview screen — shown between order submission and payment */
     #balenristaReceiptPreview { display:none; position:fixed; inset:0; z-index:10040; overflow-y:auto; background:#090909; padding: max(16px,env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom)); }
     .receipt-preview-wrap { width:min(100%,460px); margin:0 auto; }
@@ -940,7 +948,7 @@
       <p class="receipt-preview-hint">กรุณาตรวจสอบรายการและยอดรวมก่อนดำเนินการชำระเงิน</p>
       <div id="receiptPaper" class="receipt-paper"></div>
       <div class="receipt-actions">
-        <button type="button" class="receipt-continue-btn" onclick="continueToPayment()">ดำเนินการชำระเงิน</button>
+        <button type="button" class="receipt-continue-btn" onclick="continueToPayment()">Proceed to Payment</button>
       </div>
     </div>
   </section>
@@ -1846,15 +1854,33 @@ else {
       const serviceDetail = meta.orderType === 'delivery'
         ? `<div style="margin-top:6px">สถานที่จัดส่ง: ${receiptEscape(meta.address || '-')}</div>`
         : `<div style="margin-top:6px">เวลารับ: ${receiptEscape(meta.pickupAt ? new Date(meta.pickupAt).toLocaleString('th-TH', { dateStyle:'short', timeStyle:'short' }) : '-')}</div>`;
+      const customerPhone = String(
+        meta.customerPhone ||
+        order.customer_phone ||
+        order.phone ||
+        context.orderData.customer_phone ||
+        context.orderData.customer?.phone ||
+        context.orderData.profile?.phone ||
+        ''
+      ).trim();
       document.getElementById('receiptPaper').innerHTML = `
-        <div class="receipt-brand">BALENRISTA</div>
-        <div class="receipt-subbrand">COFFEE STREET</div>
-        <div class="receipt-tagline">COFFEE · MADE WITH CARE</div>
-        <div class="receipt-store-meta">ใบสรุปรายการสั่งซื้อ<br>ขอบคุณที่อุดหนุน Balenrista</div>
+        <div class="receipt-brand-header">
+          <img class="receipt-brand-logo" src="https://iftsmcgvperrhjjfnhqa.supabase.co/storage/v1/object/public/balenrista-menu-images/website/balenrista-logo-white.webp" alt="Balenrista logo">
+          <div class="receipt-brand-script">Balenrista</div>
+        </div>
+        <hr class="receipt-rule">
+        <div class="receipt-section-label">CUSTOMER DETAILS</div>
+        <div style="font-size:10px;line-height:1.7">
+          ลูกค้า: ${receiptEscape(meta.customerName || order.customer_name || '-')}<br>
+          โทร: ${receiptEscape(customerPhone || '-')}<br>
+          ${meta.orderType === 'delivery'
+            ? `สถานที่จัดส่ง: ${receiptEscape(meta.address || order.delivery_address || '-')}`
+            : `เวลารับ: ${receiptEscape(meta.pickupAt ? new Date(meta.pickupAt).toLocaleString('th-TH', { dateStyle:'short', timeStyle:'short' }) : '-')}`}
+        </div>
         <hr class="receipt-rule">
         <div class="receipt-meta-grid"><span>Order: ${receiptEscape(orderNo)}<br>Date: ${receiptEscape(dateText)}</span><span style="text-align:right">Time: ${receiptEscape(timeText)}<br>${receiptEscape(orderType)}</span></div>
-        <div style="font-size:10px;line-height:1.7;margin-top:8px">ลูกค้า: ${receiptEscape(meta.customerName || '-')}<br>โทร: ${receiptEscape(meta.customerPhone || '-')} ${serviceDetail}</div>
         <hr class="receipt-rule">
+        <div class="receipt-section-label">ORDER DETAILS</div>
         <div class="receipt-items-head"><span>รายการ</span><span class="receipt-num">จำนวน</span><span class="receipt-num">รวม</span></div>
         ${itemRows || '<div class="receipt-item-row">ไม่มีรายละเอียดสินค้า</div>'}
         <hr class="receipt-rule">
@@ -1874,13 +1900,6 @@ else {
       document.getElementById('balenristaReceiptPreview').style.display = 'none';
       document.body.style.overflow = '';
       showPaymentChooser(pendingReceiptContext.orderData);
-    }
-    function closeReceiptPreview() {
-      // Keep the submitted order and receipt context intact; closing does not cancel the order.
-      const screen = document.getElementById('balenristaReceiptPreview');
-      if (screen) screen.style.display = 'none';
-      document.body.style.overflow = '';
-      alert('คำสั่งซื้อถูกบันทึกแล้ว สามารถกลับมาดำเนินการชำระเงินได้จากหน้าร้าน กรุณาอย่าสั่งซ้ำ');
     }
 
     function showPaymentChooser(orderData) {
@@ -2020,7 +2039,22 @@ else {
           throw new Error('PHONE_FORM_REQUIRED');
         }
         if (!data.order?.id) throw new Error('ไม่พบรหัสออเดอร์ กรุณาติดต่อร้านก่อนชำระเงิน');
-        pendingReceiptContext = { orderData: data, items: receiptCartSnapshot, meta: receiptOrderMeta };
+        pendingReceiptContext = {
+          orderData: data,
+          items: receiptCartSnapshot,
+          meta: {
+            ...receiptOrderMeta,
+            customerPhone: String(
+              receiptOrderMeta.customerPhone ||
+              data.customer_phone ||
+              data.order?.customer_phone ||
+              data.order?.phone ||
+              data.customer?.phone ||
+              data.profile?.phone ||
+              ''
+            ).trim()
+          }
+        };
         cart = []; checkoutIdempotencyKey = null; closeDeliveryModal(); closeCartSheet(); updateCartStatus();
         showReceiptPreview(pendingReceiptContext);
       }).catch(err => { if (err.message !== 'PHONE_FORM_REQUIRED') alert('ส่งคำสั่งซื้อไม่สำเร็จ: ' + (err.message || 'กรุณาลองใหม่')); })
