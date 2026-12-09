@@ -382,6 +382,30 @@
     .close-sheet:active { box-shadow: var(--shadow-in); }
     .sheet-content { padding: 0 24px 20px 24px; overflow-y: auto; flex-grow: 1; }
     
+    /* Product detail sheet — visual refresh only */
+    #optionsSheet { max-height: 92dvh; border-top-left-radius: 26px; border-top-right-radius: 26px; }
+    #optionsSheet .sheet-header { padding: 17px 20px 12px; }
+    #optionsSheet .sheet-content { padding: 0 20px 18px; }
+    .options-menu-image { display:block; width:100%; height:clamp(170px,38vh,280px); object-fit:cover; border-radius:18px; margin:0 0 15px; background:#302d2a; }
+    .options-menu-image[hidden] { display:none; }
+    .options-menu-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin:2px 0 12px; }
+    .options-menu-name { color:#f0e9df; font-size:19px; font-weight:700; line-height:1.35; }
+    .options-menu-price { color:#d8b58b; font-size:17px; font-weight:800; white-space:nowrap; }
+    .options-quantity-row { display:flex; align-items:center; justify-content:space-between; padding:12px 0 15px; margin-bottom:5px; border-bottom:1px solid rgba(255,255,255,.08); color:var(--col-active); font-size:13px; font-weight:600; }
+    .options-quantity-control { display:flex; align-items:center; gap:17px; padding:5px 8px; border-radius:999px; background:#302d2a; border:1px solid rgba(255,255,255,.09); }
+    .options-quantity-control button { width:30px; height:30px; border:0; border-radius:50%; background:#862122; color:#fff; font-size:21px; line-height:1; cursor:pointer; }
+    .options-quantity-control strong { min-width:16px; text-align:center; color:#fff; font-size:15px; }
+    .options-detail-footer { padding:13px 20px max(16px,env(safe-area-inset-bottom)); background:#262422; }
+    .options-total-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; color:#c9c1b7; font-size:13px; }
+    .options-total-row strong { color:#e8c49a; font-size:19px; font-weight:800; }
+    #optionsSheet #addCartBtn { width:100%; min-height:50px; border:0; border-radius:14px; background:linear-gradient(145deg,#922d2e,#741c1e); color:#fff; font:700 15px 'Prompt',sans-serif; box-shadow:0 7px 18px rgba(0,0,0,.28); }
+    #optionsSheet #addCartBtn:disabled { opacity:.5; }
+    @media(max-width:380px) {
+      #optionsSheet .sheet-content { padding-left:16px; padding-right:16px; }
+      .options-menu-image { height:clamp(150px,32vh,220px); }
+      .options-menu-name { font-size:17px; }
+    }
+
     /* สไตล์กลุ่มตัวเลือกภายในป๊อปอัพ */
     .option-group-title { font-size: 13px; font-weight: 700; margin-top: 16px; margin-bottom: 16px; color: var(--col-accent); display: flex; justify-content: space-between; text-transform: uppercase; letter-spacing: 0.5px; }
     .option-group-title span.required { color: var(--col-danger); font-size: 11px; font-weight: 400; }
@@ -827,12 +851,26 @@
       <div class="sheet-title" id="optionsModalTitle">ตัวเลือกเครื่องดื่ม</div>
       <button class="close-sheet" onclick="closeOptionsSheet()">✕</button>
     </div>
-    <div class="sheet-content">
+    <div class="sheet-content options-detail-content">
+      <img id="optionsMenuImage" class="options-menu-image" alt="รูปเครื่องดื่ม" hidden>
+      <div class="options-menu-heading">
+        <div id="optionsMenuName" class="options-menu-name"></div>
+        <div id="optionsMenuPrice" class="options-menu-price"></div>
+      </div>
+      <div class="options-quantity-row">
+        <span>จำนวนแก้ว</span>
+        <div class="options-quantity-control">
+          <button type="button" onclick="changeOptionsQuantity(-1)" aria-label="ลดจำนวน">−</button>
+          <strong id="optionsQuantity">1</strong>
+          <button type="button" onclick="changeOptionsQuantity(1)" aria-label="เพิ่มจำนวน">+</button>
+        </div>
+      </div>
       <div id="modifierGroupsContainer">
         <div style="color:var(--text-muted);padding:12px;text-align:center;">กำลังโหลดตัวเลือก...</div>
       </div>
     </div>
-    <div class="sheet-footer">
+    <div class="sheet-footer options-detail-footer">
+      <div class="options-total-row"><span>ยอดรวม</span><strong id="optionsTotalPrice">฿0</strong></div>
       <button class="confirm-btn" id="addCartBtn" onclick="confirmAddToCart()">ใส่ตะกร้า</button>
     </div>
   </div>
@@ -1047,6 +1085,7 @@
     let lineDisplayName = "ลูกค้าออนไลน์";
     
     let selectedMenu = null;
+    let optionsQuantity = 1;
     let currentOptions = { selections: [] };
     let customerCatalog = { menus: [], categories: [], modifiers: { lists: [], options: [], rules: [] } };
     const MODIFIER_GROUP_CONFIG = {
@@ -1457,13 +1496,16 @@ else {
     function updateModalPrice() {
       if (!selectedMenu) return;
       const modifierTotal = (currentOptions.selections || []).reduce((sum, item) => sum + Number(item.price || 0), 0);
-      const total = Number(selectedMenu.price || 0) + modifierTotal;
+      const unitPrice = Number(selectedMenu.price || 0) + modifierTotal;
+      const total = unitPrice * optionsQuantity;
+      const totalHost = document.getElementById('optionsTotalPrice');
+      if (totalHost) totalHost.textContent = `฿${total.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
       const lists = getApplicableModifierLists(selectedMenu);
       const requiresSweetness = lists.some(list => list.config.key === 'sweetness');
       const sweetnessSelected = (currentOptions.selections || []).some(item => item.group === 'sweetness');
       const addBtn = document.getElementById('addCartBtn');
       addBtn.disabled = requiresSweetness && !sweetnessSelected;
-      addBtn.innerText = addBtn.disabled ? 'กรุณาเลือกระดับความหวาน' : `ใส่ตะกร้า - ฿${total}`;
+      addBtn.innerText = addBtn.disabled ? 'กรุณาเลือกระดับความหวาน' : `เพิ่ม ${optionsQuantity} แก้วลงตะกร้า`;
     }
 
     function openOptionsSheet(menuName) {
@@ -1474,7 +1516,19 @@ else {
       selectedMenu = allMenus.find(m => m.loyverseName === menuName || m.name === menuName);
       if (!selectedMenu) return;
 
-      document.getElementById('optionsModalTitle').innerText = selectedMenu.loyverseName || selectedMenu.name;
+      const displayName = selectedMenu.loyverseName || selectedMenu.name;
+      document.getElementById('optionsModalTitle').innerText = displayName;
+      document.getElementById('optionsMenuName').innerText = displayName;
+      document.getElementById('optionsMenuPrice').innerText = `฿${Number(selectedMenu.price || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
+      const imageHost = document.getElementById('optionsMenuImage');
+      const imageUrl = (selectedMenu.image && selectedMenu.image !== "CellImage")
+        ? selectedMenu.image
+        : `./${encodeURIComponent(selectedMenu.loyverseName || selectedMenu.name)}.png`;
+      imageHost.src = imageUrl;
+      imageHost.hidden = false;
+      imageHost.onerror = () => { imageHost.hidden = true; };
+      optionsQuantity = 1;
+      document.getElementById('optionsQuantity').textContent = String(optionsQuantity);
       currentOptions = { selections: [] };
       renderModifierGroups();
       updateModalPrice();
@@ -1482,6 +1536,13 @@ else {
       const sheet = document.getElementById('optionsSheet');
       sheet.style.display = 'flex';
       setTimeout(() => sheet.style.transform = 'translateY(0)', 10);
+    }
+
+    function changeOptionsQuantity(delta) {
+      optionsQuantity = Math.max(1, Math.min(99, optionsQuantity + Number(delta || 0)));
+      const quantityHost = document.getElementById('optionsQuantity');
+      if (quantityHost) quantityHost.textContent = String(optionsQuantity);
+      updateModalPrice();
     }
 
     function closeOptionsSheet() {
@@ -1526,7 +1587,7 @@ else {
       );
 
       if (existingItem) {
-        existingItem.qty += 1;
+        existingItem.qty += optionsQuantity;
       } else {
         cart.push({
           menu_id: selectedMenu.id,
@@ -1536,7 +1597,7 @@ else {
           modifiers: selections.map(x => ({ ...x })),
           modifier_signature: signature,
           sweetness: sweetness?.name || '',
-          qty: 1
+          qty: optionsQuantity
         });
       }
 
