@@ -4173,7 +4173,7 @@ function openAdminMenuEditor(menuId){
   const d=row.customer_menu_details||{};
   const host=document.getElementById('adminMenuEditorHost');if(!host)return;
   const img=(row.menu_images||[])[0]||null;
-  const publicUrl=img?db.storage.from(ADMIN_MENU_IMAGE_BUCKET).getPublicUrl(img.storage_path).data.publicUrl:'';
+  const publicUrl=img?`${db.storage.from(ADMIN_MENU_IMAGE_BUCKET).getPublicUrl(img.storage_path).data.publicUrl}?v=${encodeURIComponent(img.created_at||Date.now())}`:'';
   host.innerHTML=`<section class="admin-menu-editor" aria-label="แก้ไขข้อมูลเมนู">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap">
       <strong>แก้ไขเมนู: ${adminMenuEsc(row.name)}</strong>
@@ -4217,33 +4217,71 @@ async function uploadAdminMenuImage(menuId){
   const button=document.getElementById('adminMenuImageUpload');
   if(button){button.disabled=true;button.textContent='กำลังอัปโหลด…';}
   const msg=document.getElementById('adminMenuMessage');
-  const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
-  const path=`menu-items/${menuId}/${Date.now()}-${adminMenuSafeFileName(file.name.replace(/\.[^.]+$/,''))}.${ext}`;
+  const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
+  const oldImages=[...(row.menu_images||[])];
+  const currentImage=oldImages[0]||null;
+  // Keep the existing filename stem when replacing a menu image.
+  // For a first upload, retain the established timestamp-original-filename convention.
+  const currentPath=currentImage?.storage_path||'';
+  const currentDir=currentPath.includes('/')?currentPath.slice(0,currentPath.lastIndexOf('/')+1):`menu-items/${menuId}/`;
+  const currentFile=currentPath.split('/').pop()||'';
+  const currentStem=currentFile.replace(/\.[^.]+$/,'');
+  const sourceStem=adminMenuSafeFileName(file.name.replace(/\.[^.]+$/,''));
+  const fileStem=currentImage?(currentStem||sourceStem):`${Date.now()}-${sourceStem}`;
+  const path=`${currentDir}${fileStem}.${ext}`;
   let uploaded=false;
   try{
-    const {error:uploadError}=await db.storage.from(ADMIN_MENU_IMAGE_BUCKET).upload(path,file,{contentType:file.type,cacheControl:'3600',upsert:false});
+    const {error:uploadError}=await db.storage.from(ADMIN_MENU_IMAGE_BUCKET).upload(path,file,{
+      contentType:file.type,
+      cacheControl:'0',
+      upsert:true
+    });
     if(uploadError)throw uploadError;
     uploaded=true;
-    const {data:meta,error:metaError}=await db.from('menu_images').insert({
-      menu_id:menuId,file_name:file.name,storage_path:path,mime_type:file.type,file_size:file.size
-    }).select('image_id,menu_id,file_name,storage_path,mime_type,file_size,created_at').single();
-    if(metaError)throw metaError;
-    const oldImages=[...(row.menu_images||[])];
-    row.menu_images=[meta,...oldImages];
-    // The new file and metadata are now saved. Remove older versions best-effort.
+
+    const metadataPayload={
+      menu_id:menuId,
+      file_name:file.name,
+      storage_path:path,
+      mime_type:file.type,
+      file_size:file.size
+    };
+    let meta;
+    if(currentImage){
+      const {data,error:metaError}=await db.from('menu_images')
+        .update(metadataPayload)
+        .eq('image_id',currentImage.image_id)
+        .select('image_id,menu_id,file_name,storage_path,mime_type,file_size,created_at')
+        .single();
+      if(metaError)throw metaError;
+      meta=data;
+    }else{
+      const {data,error:metaError}=await db.from('menu_images')
+        .insert(metadataPayload)
+        .select('image_id,menu_id,file_name,storage_path,mime_type,file_size,created_at')
+        .single();
+      if(metaError)throw metaError;
+      meta=data;
+    }
+
+    row.menu_images=[meta];
+    // If the selected file type changed, the extension/path changes; remove the old object only after metadata is updated.
     for(const old of oldImages){
-      const {error:removeError}=await db.storage.from(ADMIN_MENU_IMAGE_BUCKET).remove([old.storage_path]);
-      if(removeError){console.warn('Old menu image file could not be removed:',removeError);continue;}
-      const {error:deleteMetaError}=await db.from('menu_images').delete().eq('image_id',old.image_id);
-      if(deleteMetaError)console.warn('Old menu image metadata could not be removed:',deleteMetaError);
-      else row.menu_images=row.menu_images.filter(x=>x.image_id!==old.image_id);
+      if(old.storage_path!==path){
+        const {error:removeError}=await db.storage.from(ADMIN_MENU_IMAGE_BUCKET).remove([old.storage_path]);
+        if(removeError)console.warn('Old menu image file could not be removed:',removeError);
+      }
+      if(old.image_id!==meta.image_id){
+        const {error:deleteMetaError}=await db.from('menu_images').delete().eq('image_id',old.image_id);
+        if(deleteMetaError)console.warn('Old menu image metadata could not be removed:',deleteMetaError);
+      }
     }
     if(msg)msg.textContent=`อัปโหลดรูป “${row.name}” สำเร็จ`;
     openAdminMenuEditor(menuId);
     toast('อัปโหลดรูปภาพสำเร็จ');
   }catch(e){
-    if(uploaded){
-      // Best-effort cleanup of the uploaded object if metadata insert failed.
+    // Do not remove an existing object when it was overwritten in place.
+    if(uploaded&&(!currentImage||currentImage.storage_path!==path)){
       await db.storage.from(ADMIN_MENU_IMAGE_BUCKET).remove([path]);
     }
     if(msg)msg.textContent='อัปโหลดรูปไม่สำเร็จ: '+(e.message||e);
