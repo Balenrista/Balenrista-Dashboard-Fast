@@ -18,6 +18,55 @@
     return true;
   }
 
+  function encodeStoragePath(path) {
+    return String(path || "")
+      .split("/")
+      .filter(Boolean)
+      .map((part) => encodeURIComponent(part))
+      .join("/");
+  }
+
+  function appendCacheBust(url, cacheKey) {
+    const value = String(url || "").trim();
+    if (!value) return "";
+    const separator = value.includes("?") ? "&" : "?";
+    return `${value}${separator}v=${encodeURIComponent(String(cacheKey || Date.now()))}`;
+  }
+
+  function resolveMenuImage(row, catalogGeneratedAt) {
+    const images = Array.isArray(row.menu_images) ? row.menu_images.slice() : [];
+    images.sort((a, b) => {
+      const aTime = Date.parse(a?.updated_at || a?.created_at || "") || 0;
+      const bTime = Date.parse(b?.updated_at || b?.created_at || "") || 0;
+      return bTime - aTime;
+    });
+
+    const latest = images.find((item) =>
+      item && (item.public_url || item.publicUrl || item.image_url || item.url || item.storage_path)
+    );
+
+    if (latest) {
+      const directUrl = String(
+        latest.public_url || latest.publicUrl || latest.image_url || latest.url || ""
+      ).trim();
+
+      const storageUrl = latest.storage_path
+        ? `${config.apiUrl}/storage/v1/object/public/balenrista-menu-images/${encodeStoragePath(latest.storage_path)}`
+        : "";
+
+      const resolved = directUrl || storageUrl;
+      if (resolved) {
+        // The Admin overwrites the same Storage path. A fresh version query
+        // prevents browsers/CDNs from continuing to show the previous image.
+        const cacheKey = latest.updated_at || latest.created_at || catalogGeneratedAt || Date.now();
+        return appendCacheBust(resolved, cacheKey);
+      }
+    }
+
+    // Keep compatibility with older catalog rows that only have row.image.
+    return String(row.image || "");
+  }
+
   async function request(path, options = {}) {
     if (!config.apiUrl || !config.anonKey) {
       throw new Error("Customer API ยังไม่ได้ตั้งค่า");
@@ -64,7 +113,7 @@
         sale_price: Number(row.sale_price || 0),
         category: String(row.category || "อื่นๆ").trim(),
         ingredients: String(row.ingredients || ""),
-        image: String(row.image || ""),
+        image: resolveMenuImage(row, data.generated_at),
         menu_images: Array.isArray(row.menu_images) ? row.menu_images : [],
         is_active: row.is_active === true,
       }));
