@@ -4230,7 +4230,23 @@ async function uploadAdminMenuImage(menuId){
   const fileStem=currentImage?(currentStem||sourceStem):`${Date.now()}-${sourceStem}`;
   const path=`${currentDir}${fileStem}.${ext}`;
   let uploaded=false;
+  let uploadStage='ตรวจสอบ Admin Session';
+  let sessionCheckResult='ยังไม่ได้ตรวจ';
   try{
+    // Verify the same request-header session bridge that the RLS policies use.
+    // Do not expose the token; only record whether Supabase recognizes an admin.
+    const {data:sessionUserId,error:sessionCheckError}=await db.rpc('balenrista_current_user_id');
+    if(sessionCheckError){
+      sessionCheckResult='เรียกตรวจ Session ไม่สำเร็จ: '+(sessionCheckError.message||String(sessionCheckError));
+      console.warn('[Menu image] Session preflight RPC failed:',sessionCheckError);
+    }else if(!sessionUserId){
+      sessionCheckResult='Supabase ไม่พบ Admin Session (balenrista_current_user_id = NULL)';
+      throw new Error(sessionCheckResult);
+    }else{
+      sessionCheckResult='พบ Admin Session';
+    }
+
+    uploadStage='อัปโหลดไฟล์เข้า Storage';
     const {error:uploadError}=await db.storage.from(ADMIN_MENU_IMAGE_BUCKET).upload(path,file,{
       contentType:file.type,
       cacheControl:'0',
@@ -4239,6 +4255,7 @@ async function uploadAdminMenuImage(menuId){
     if(uploadError)throw uploadError;
     uploaded=true;
 
+    uploadStage='บันทึกข้อมูลลง public.menu_images';
     const metadataPayload={
       menu_id:menuId,
       file_name:file.name,
@@ -4284,8 +4301,10 @@ async function uploadAdminMenuImage(menuId){
     if(uploaded&&(!currentImage||currentImage.storage_path!==path)){
       await db.storage.from(ADMIN_MENU_IMAGE_BUCKET).remove([path]);
     }
-    if(msg)msg.textContent='อัปโหลดรูปไม่สำเร็จ: '+(e.message||e);
-    toast('อัปโหลดรูปไม่สำเร็จ: '+(e.message||e));
+    const diagnosticMessage=`ขั้นตอน: ${uploadStage} · Session: ${sessionCheckResult} · ${e.message||e}`;
+    console.error('[Menu image upload diagnostic]',{stage:uploadStage,session:sessionCheckResult,error:e});
+    if(msg)msg.textContent='อัปโหลดรูปไม่สำเร็จ: '+diagnosticMessage;
+    toast('อัปโหลดรูปไม่สำเร็จ: '+diagnosticMessage);
     if(button){button.disabled=false;button.textContent='อัปโหลด / เปลี่ยนรูป';}
   }
 }
