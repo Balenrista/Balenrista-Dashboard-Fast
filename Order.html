@@ -93,6 +93,10 @@
       box-shadow: var(--shadow-in); /* ทำให้ดูเหมือนจมลงไปในจอ */
     }
     
+    .br-customer-promo-banner{display:none;margin:0 0 16px;overflow:hidden;border-radius:16px;box-shadow:var(--shadow-in);background:var(--bg-main)}
+    .br-customer-promo-banner.is-visible{display:block}
+    .br-customer-promo-banner img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover}
+
     /* แถบหมวดหมู่แบบเลื่อนขวาง */
     .category-scroll { 
       display: flex; 
@@ -809,6 +813,7 @@
 
 
   <div class="container">
+    <div id="customerPromoBanner" class="br-customer-promo-banner" aria-label="ประกาศจาก Balenrista"></div>
     <div class="alert-banner" id="alertBanner" style="display: none;">
       เงื่อนไขบริการ: กรุณาสั่งซื้อเครื่องดื่ม 4 แก้วขึ้นไป
     </div>
@@ -981,7 +986,7 @@
   </div>
 
   <!-- Javascript ด้านล่างนี้คือของเดิม 100% ไม่ได้แตะต้องครับ -->
-  <script src="./balenrista-customer-adapter.js?v=20261210-menu-images-2"></script>
+  <script src="./balenrista-customer-adapter.js?v=20261211-banner-2"></script>
   <script>
     // Public read-only key for the Customer Website menu catalog.
     // Do not configure the order API with a publishable key: order submission
@@ -1229,7 +1234,28 @@
       });
     };
 
+    async function loadCustomerPromoBanner() {
+      const host = document.getElementById('customerPromoBanner');
+      if (!host || !window.BalenristaCustomerAdapter?.loadPublishedBanner) return;
+      try {
+        const banner = await BalenristaCustomerAdapter.loadPublishedBanner();
+        if (!banner || banner.placement !== 'banner') { host.classList.remove('is-visible'); host.innerHTML = ''; return; }
+        const img = document.createElement('img');
+        img.src = banner.image_url;
+        img.alt = banner.title || 'ประกาศจาก Balenrista';
+        img.loading = 'eager';
+        img.decoding = 'async';
+        host.replaceChildren(img);
+        host.classList.add('is-visible');
+      } catch (error) {
+        console.warn('Customer promo banner unavailable:', error);
+        host.classList.remove('is-visible');
+        host.innerHTML = '';
+      }
+    }
+
     function initializeStore(data) {
+      loadCustomerPromoBanner();
       document.getElementById('loading').style.display = 'none';
       document.getElementById('alertBanner').style.display = 'block'; 
       document.getElementById('categoryScroll').style.display = 'flex';
