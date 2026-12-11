@@ -4148,7 +4148,7 @@ async function renderAdminAiSettingsPage(){
   <div class="br-brand-head"><div><div class="br-brand-kicker">Balenrista / Assets</div><div class="br-brand-title">Branding Library</div><div class="br-brand-desc">คลังภาพส่วนตัวสำหรับ Banner, Cover และสื่อประชาสัมพันธ์ · ไม่แสดงบนเว็บไซต์ลูกค้าอัตโนมัติ</div></div><div class="br-brand-count" id="brandingCount">0 images</div></div>
   <div class="br-brand-upload"><div><strong style="font-size:13px">เพิ่มรูปภาพ Branding</strong><div class="br-brand-desc">เลือกได้หลายไฟล์ · JPG, PNG, WEBP, GIF · สูงสุด 8 MB ต่อไฟล์</div></div><label class="primary" style="display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;cursor:pointer"><input id="brandingFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onchange="uploadBrandingFiles()">＋ เลือกรูปภาพ</label></div>
   <div class="br-brand-tools"><input id="brandingSearch" class="field" placeholder="ค้นหาชื่อรูปภาพ..." oninput="renderBrandingLibrary()"><select id="brandingCategoryFilter" class="field" onchange="renderBrandingLibrary()"><option value="">ทุกหมวดหมู่</option></select><button type="button" onclick="loadBrandingLibrary()">รีเฟรช</button></div>
-  <div id="brandingMessage" class="br-brand-desc" role="status"></div><div id="brandingGrid" class="br-brand-grid"><div class="br-brand-empty">กดรีเฟรชเพื่อโหลดคลังรูปภาพ...</div></div>
+  <div id="brandingPublicationStatus" class="br-brand-desc" role="status">ยังไม่ได้เผยแพร่ Banner</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" onclick="unpublishBrandingBanner()">ปิด Banner ที่เผยแพร่อยู่</button></div><div id="brandingMessage" class="br-brand-desc" role="status"></div><div id="brandingGrid" class="br-brand-grid"><div class="br-brand-empty">กดรีเฟรชเพื่อโหลดคลังรูปภาพ...</div></div>
  </section>`;
  renderAdminHolidayLists();loadBrandingLibrary();const st=document.getElementById('adminAiSettingsStatus');if(st)st.textContent='โหลดการตั้งค่าจาก Supabase สำเร็จ';
  }catch(e){const st=document.getElementById('adminAiSettingsStatus');if(st)st.textContent='โหลดไม่สำเร็จ: '+e.message;}
@@ -5734,7 +5734,7 @@ const BRANDING_BUCKET='balenrista-menu-images';
 const BRANDING_ROOT='branding';
 const BRANDING_MAX_BYTES=8*1024*1024;
 let brandingAssets=[];
-let brandingBusy=false;
+let brandingBusy=false; let brandingPublishedBanner=null; const BRANDING_BANNER_CONFIG_PATH='branding/publication/banner.json';
 function brandingEscape(v){return esc(v==null?'':String(v))}
 // Store metadata as UTF-8 hex: only [0-9a-f], so '-' separators are always unambiguous.
 function brandingEncodeMeta(v){return 'h'+Array.from(new TextEncoder().encode(String(v||'').trim())).map(b=>b.toString(16).padStart(2,'0')).join('')}
@@ -5764,7 +5764,7 @@ async function loadBrandingLibrary(){
    const path=brandingPath(parsed.category,item.name);
    found.push({...parsed,path,publicUrl:store.getPublicUrl(path).data.publicUrl,size:item.metadata?.size||0});
   }
-  brandingAssets=found.sort((a,b)=>b.stamp-a.stamp);renderBrandingLibrary();
+  brandingAssets=found.sort((a,b)=>b.stamp-a.stamp);await loadBrandingBannerConfig();renderBrandingLibrary();
  }catch(e){grid.innerHTML=`<div class="br-brand-empty">โหลดคลังรูปภาพไม่สำเร็จ: ${brandingEscape(e.message||e)}<br>ตรวจสอบสิทธิ์ Storage ของ bucket ${BRANDING_BUCKET}</div>`}
 }
 function renderBrandingLibrary(){
@@ -5774,7 +5774,38 @@ function renderBrandingLibrary(){
  const filtered=brandingAssets.filter(x=>(!category||x.category===category)&&(!search||`${x.title} ${x.category}`.toLocaleLowerCase().includes(search)));
  document.getElementById('brandingCount').textContent=`${brandingAssets.length} images`;
  if(!filtered.length){grid.innerHTML='<div class="br-brand-empty">ยังไม่มีรูปภาพในหมวดนี้ · เพิ่มรูปภาพได้จากปุ่มด้านบน</div>';return}
- grid.innerHTML=filtered.map(x=>`<article class="br-brand-card"><img class="br-brand-thumb" src="${brandingEscape(x.publicUrl)}" alt="${brandingEscape(x.title)}" loading="lazy"><div class="br-brand-card-body"><div class="br-brand-name">${brandingEscape(x.title)}</div><div class="br-brand-meta">${brandingEscape(x.category)} · ${x.size?Math.ceil(x.size/1024)+' KB':'Image'}</div><div class="br-brand-actions"><button type="button" onclick="editBrandingAsset('${brandingEscape(x.path)}')">แก้ไขชื่อ/หมวด</button><button type="button" onclick="moveBrandingAsset('${brandingEscape(x.path)}',-1)" title="เลื่อนขึ้น">↑</button><button type="button" onclick="moveBrandingAsset('${brandingEscape(x.path)}',1)" title="เลื่อนลง">↓</button><button type="button" class="danger" onclick="deleteBrandingAsset('${brandingEscape(x.path)}')">ลบ</button></div></div></article>`).join('');
+ grid.innerHTML=filtered.map(x=>{const isPublished=!!(brandingPublishedBanner&&brandingPublishedBanner.enabled===true&&brandingPublishedBanner.image_path===x.path);return `<article class="br-brand-card"><img class="br-brand-thumb" src="${brandingEscape(x.publicUrl)}" alt="${brandingEscape(x.title)}" loading="lazy"><div class="br-brand-card-body"><div class="br-brand-name">${brandingEscape(x.title)}</div><div class="br-brand-meta">${brandingEscape(x.category)} · ${x.size?Math.ceil(x.size/1024)+' KB':'Image'}</div>${isPublished?'<div class="br-brand-published" style="display:inline-flex;align-items:center;gap:6px;margin:8px 0;padding:5px 9px;border:1px solid rgba(54,170,112,.45);border-radius:999px;color:#64c995;font-size:11px">● กำลังแสดงบนเว็บไซต์</div>':''}<div class="br-brand-actions"><button type="button" onclick="editBrandingAsset('${brandingEscape(x.path)}')">แก้ไขชื่อ/หมวด</button>${isPublished?`<button type="button" onclick="unpublishBrandingBanner()">ยกเลิกเผยแพร่</button>`:`<button type="button" onclick="publishBrandingBanner('${brandingEscape(x.path)}')">เผยแพร่ Banner</button>`}<button type="button" onclick="moveBrandingAsset('${brandingEscape(x.path)}',-1)" title="เลื่อนขึ้น">↑</button><button type="button" onclick="moveBrandingAsset('${brandingEscape(x.path)}',1)" title="เลื่อนลง">↓</button><button type="button" class="danger" onclick="deleteBrandingAsset('${brandingEscape(x.path)}')">ลบ</button></div></div></article>`}).join('');
+}
+async function loadBrandingBannerConfig(){
+ const status=document.getElementById('brandingPublicationStatus');
+ try{
+  const {data,error}=await db.storage.from(BRANDING_BUCKET).download(BRANDING_BANNER_CONFIG_PATH);
+  if(error){if(status)status.textContent='ยังไม่ได้เผยแพร่ Banner';brandingPublishedBanner=null;return null;}
+  const raw=await data.text();const cfg=JSON.parse(raw);brandingPublishedBanner=cfg&&cfg.enabled===true?cfg:null;
+  if(status)status.textContent=brandingPublishedBanner?`กำลังแสดงบนเว็บไซต์: ${brandingEscape(cfg.title||'ภาพที่เลือก')}`:'ยังไม่ได้เผยแพร่ Banner';
+  return brandingPublishedBanner;
+ }catch(e){brandingPublishedBanner=null;if(status)status.textContent='ยังไม่ได้เผยแพร่ Banner';return null;}
+}
+async function saveBrandingBannerConfig(cfg){
+ const blob=new Blob([JSON.stringify(cfg,null,2)],{type:'application/json'});
+ const {error}=await db.storage.from(BRANDING_BUCKET).upload(BRANDING_BANNER_CONFIG_PATH,blob,{contentType:'application/json',cacheControl:'0',upsert:true});
+ if(error)throw error;
+}
+async function publishBrandingBanner(path){
+ const asset=brandingAssets.find(x=>x.path===path);if(!asset)return;
+ try{
+  const config={version:1,enabled:true,placement:'banner',title:asset.title,category:asset.category,image_path:asset.path,image_url:asset.publicUrl,timezone:'Asia/Bangkok',updated_at:new Date().toISOString()};
+  await saveBrandingBannerConfig(config);
+  await loadBrandingBannerConfig();renderBrandingLibrary();
+  const msg=document.getElementById('brandingMessage');if(msg)msg.textContent='เผยแพร่ Banner สำเร็จ';toast('เผยแพร่ Banner สำเร็จ · เว็บไซต์ลูกค้าจะแสดงภาพนี้');
+ }catch(e){toast('เผยแพร่ Banner ไม่สำเร็จ: '+(e.message||e));}
+}
+async function unpublishBrandingBanner(){
+ try{
+  const cfg={version:1,enabled:false,placement:'banner',timezone:'Asia/Bangkok',updated_at:new Date().toISOString()};
+  await saveBrandingBannerConfig(cfg);
+  await loadBrandingBannerConfig();renderBrandingLibrary();const msg=document.getElementById('brandingMessage');if(msg)msg.textContent='ปิด Banner แล้ว';toast('ปิด Banner แล้ว');
+ }catch(e){toast('ปิด Banner ไม่สำเร็จ: '+(e.message||e));}
 }
 async function uploadBrandingFiles(){
  const input=document.getElementById('brandingFiles');const files=[...(input?.files||[])];if(!files.length)return;if(brandingBusy)return;
@@ -5786,10 +5817,20 @@ async function uploadBrandingFiles(){
 }
 async function editBrandingAsset(path){const asset=brandingAssets.find(x=>x.path===path);if(!asset)return;const title=prompt('ชื่อรูปภาพ',asset.title);if(title===null)return;const category=prompt('หมวดหมู่',asset.category);if(category===null)return;await renameBrandingAsset(asset,String(title).trim()||asset.title,String(category).trim()||asset.category);}
 async function renameBrandingAsset(asset,title,category,stamp=asset.stamp){
- try{const ext=asset.fileName.split('.').pop();const filename=`${stamp}-${brandingEncodeMeta(category)}-${brandingEncodeMeta(title)}-${crypto.randomUUID()}.${ext}`;const newPath=brandingPath(category,filename);const store=db.storage.from(BRANDING_BUCKET);const {error:copyError}=await store.copy(asset.path,newPath);if(copyError)throw copyError;const {error:removeError}=await store.remove([asset.path]);if(removeError){await store.remove([newPath]);throw removeError}await loadBrandingLibrary();document.getElementById('brandingMessage').textContent='บันทึกข้อมูลรูปภาพแล้ว';}catch(e){toast('แก้ไขรูปไม่สำเร็จ: '+(e.message||e))}
+ try{
+  const ext=asset.fileName.split('.').pop();const filename=`${stamp}-${brandingEncodeMeta(category)}-${brandingEncodeMeta(title)}-${crypto.randomUUID()}.${ext}`;const newPath=brandingPath(category,filename);const store=db.storage.from(BRANDING_BUCKET);
+  const {error:copyError}=await store.copy(asset.path,newPath);if(copyError)throw copyError;
+  if(brandingPublishedBanner&&brandingPublishedBanner.enabled===true&&brandingPublishedBanner.image_path===asset.path){
+   const newUrl=store.getPublicUrl(newPath).data.publicUrl;
+   try{await saveBrandingBannerConfig({...brandingPublishedBanner,title,category,image_path:newPath,image_url:newUrl,updated_at:new Date().toISOString()});}
+   catch(configError){await store.remove([newPath]);throw configError;}
+  }
+  const {error:removeError}=await store.remove([asset.path]);if(removeError){await store.remove([newPath]);throw removeError}
+  await loadBrandingLibrary();document.getElementById('brandingMessage').textContent='บันทึกข้อมูลรูปภาพแล้ว';
+ }catch(e){toast('แก้ไขรูปไม่สำเร็จ: '+(e.message||e))}
 }
 async function moveBrandingAsset(path,direction){const asset=brandingAssets.find(x=>x.path===path);if(!asset)return;const ordered=[...brandingAssets].sort((a,b)=>b.stamp-a.stamp);const index=ordered.findIndex(x=>x.path===path);const target=ordered[index+direction];if(!target)return;const nextStamp=direction<0?Math.max(...ordered.map(x=>x.stamp))+1:Math.min(...ordered.map(x=>x.stamp))-1;await renameBrandingAsset(asset,asset.title,asset.category,nextStamp)}
-async function deleteBrandingAsset(path){const asset=brandingAssets.find(x=>x.path===path);if(!asset||!confirm(`ลบรูปภาพ “${asset.title}” ใช่หรือไม่?`))return;try{const {error}=await db.storage.from(BRANDING_BUCKET).remove([path]);if(error)throw error;await loadBrandingLibrary();document.getElementById('brandingMessage').textContent='ลบรูปภาพแล้ว';}catch(e){toast('ลบรูปไม่สำเร็จ: '+(e.message||e))}}
+async function deleteBrandingAsset(path){const asset=brandingAssets.find(x=>x.path===path);if(!asset||!confirm(`ลบรูปภาพ “${asset.title}” ใช่หรือไม่?`))return;try{if(brandingPublishedBanner&&brandingPublishedBanner.enabled===true&&brandingPublishedBanner.image_path===path){await unpublishBrandingBanner();}const {error}=await db.storage.from(BRANDING_BUCKET).remove([path]);if(error)throw error;await loadBrandingLibrary();document.getElementById('brandingMessage').textContent='ลบรูปภาพแล้ว';}catch(e){toast('ลบรูปไม่สำเร็จ: '+(e.message||e))}}
 
 </script>
 <!-- Admin Payments slip preview modal: must live in the main Dashboard DOM, not inside billPrintHtml() -->
