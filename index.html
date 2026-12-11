@@ -5736,9 +5736,13 @@ const BRANDING_MAX_BYTES=8*1024*1024;
 let brandingAssets=[];
 let brandingBusy=false;
 function brandingEscape(v){return esc(v==null?'':String(v))}
-function brandingEncodeMeta(v){const bytes=unescape(encodeURIComponent(String(v||'').trim()));return btoa(bytes).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
-function brandingDecodeMeta(v){try{const raw=atob(String(v||'').replace(/-/g,'+').replace(/_/g,'/'));return decodeURIComponent(escape(raw))}catch(_){return v}}
-function brandingParse(category,name){const base=String(name||'');const m=base.match(/^(\d{13})-([A-Za-z0-9_-]+)-([A-Za-z0-9_-]+)-([a-f0-9-]+)\.(jpg|jpeg|png|webp|gif)$/i);if(!m)return null;return {category:brandingDecodeMeta(m[2]),title:brandingDecodeMeta(m[3]),stamp:Number(m[1]),fileName:base}}
+// Store metadata as UTF-8 hex: only [0-9a-f], so '-' separators are always unambiguous.
+function brandingEncodeMeta(v){return 'h'+Array.from(new TextEncoder().encode(String(v||'').trim())).map(b=>b.toString(16).padStart(2,'0')).join('')}
+function brandingDecodeHex(v){try{const h=String(v||'').replace(/^h/i,'');if(h.length%2||!/^[0-9a-f]*$/i.test(h))return null;const bytes=new Uint8Array(h.match(/.{2}/g)?.map(x=>parseInt(x,16))||[]);return new TextDecoder().decode(bytes)}catch(_){return null}}
+function brandingDecodeLegacy(v){try{let b=String(v||'').replace(/-/g,'+').replace(/_/g,'/');b+='='.repeat((4-b.length%4)%4);const raw=atob(b);return decodeURIComponent(escape(raw))}catch(_){return v}}
+function brandingParse(category,name){const base=String(name||'');let m=base.match(/^(\d{13})-(h[0-9a-f]*)-(h[0-9a-f]*)-([a-f0-9-]{36})\.(jpg|jpeg|png|webp|gif)$/i);if(m){return {category:brandingDecodeHex(m[2])??m[2],title:brandingDecodeHex(m[3])??m[3],stamp:Number(m[1]),fileName:base}}
+ // Backward compatibility for files uploaded by the earlier base64url naming scheme.
+ m=base.match(/^(\d{13})-([A-Za-z0-9_-]+?)-([A-Za-z0-9_-]+?)-([a-f0-9-]{36})\.(jpg|jpeg|png|webp|gif)$/i);if(!m)return null;return {category:brandingDecodeLegacy(m[2]),title:brandingDecodeLegacy(m[3]),stamp:Number(m[1]),fileName:base}}
 function brandingPath(_category,fileName){return `${BRANDING_ROOT}/${fileName}`}
 function openBrandingLibrary(){
  if(!currentUser){showLogin();return}
