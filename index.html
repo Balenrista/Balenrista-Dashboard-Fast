@@ -5780,7 +5780,7 @@ async function uploadBrandingFiles(){
   msg.textContent=`อัปโหลดสำเร็จ ${ok}/${files.length} รูป`+(failed.length?' · '+failed.join(' | '):'');await loadBrandingLibrary();
  }finally{brandingBusy=false;input.value=''}
 }
-async function editBrandingAsset(path){const asset=brandingAssets.find(x=>x.path===path);if(!asset)return;const title=prompt('ชื่อรูปภาพ',asset.title);if(title===null)return;const category=prompt('หมวดหมู่',asset.category);if(category===null)return;await renameBrandingAsset(asset,String(title).trim()||asset.title,brandingSlug(category));}
+async function editBrandingAsset(path){const asset=brandingAssets.find(x=>x.path===path);if(!asset)return;const title=prompt('ชื่อรูปภาพ',asset.title);if(title===null)return;const category=prompt('หมวดหมู่',asset.category);if(category===null)return;await renameBrandingAsset(asset,String(title).trim()||asset.title,String(category).trim()||asset.category);}
 async function renameBrandingAsset(asset,title,category,stamp=asset.stamp){
  try{const ext=asset.fileName.split('.').pop();const filename=`${stamp}-${brandingEncodeMeta(category)}-${brandingEncodeMeta(title)}-${crypto.randomUUID()}.${ext}`;const newPath=brandingPath(category,filename);const store=db.storage.from(BRANDING_BUCKET);const {error:copyError}=await store.copy(asset.path,newPath);if(copyError)throw copyError;const {error:removeError}=await store.remove([asset.path]);if(removeError){await store.remove([newPath]);throw removeError}await loadBrandingLibrary();document.getElementById('brandingMessage').textContent='บันทึกข้อมูลรูปภาพแล้ว';}catch(e){toast('แก้ไขรูปไม่สำเร็จ: '+(e.message||e))}
 }
