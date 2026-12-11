@@ -131,6 +131,24 @@
       return request("/store-status");
     },
 
+    async loadPublishedBanner() {
+      const url = `${config.apiUrl}/storage/v1/object/public/balenrista-menu-images/branding/publication/banner.json?v=${Date.now()}`;
+      const response = await fetch(url, { cache: "no-store" });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`Banner config HTTP ${response.status}`);
+      const cfg = await response.json();
+      if (!cfg || cfg.enabled !== true || !cfg.image_url) return null;
+      const now = Date.now();
+      const start = cfg.start_at ? Date.parse(cfg.start_at) : 0;
+      const end = cfg.end_at ? Date.parse(cfg.end_at) : Infinity;
+      if ((Number.isFinite(start) && now < start) || (Number.isFinite(end) && now > end)) return null;
+      return {
+        title: String(cfg.title || "Balenrista"),
+        image_url: appendCacheBust(cfg.image_url, cfg.updated_at || Date.now()),
+        placement: String(cfg.placement || "banner"),
+      };
+    },
+
     // Order history is private: the Customer API verifies this LINE ID Token
     // and returns only orders belonging to the authenticated LINE customer.
     async loadOrderHistory(idToken) {
